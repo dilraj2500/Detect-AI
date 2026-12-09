@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.py[cod]
+.env
+client_secret*.json
+workpulse.db
+tokens/
+uploads/*
+!uploads/.gitkeep
+.pytest_cache/
+tmp/
+.github/modernize/
