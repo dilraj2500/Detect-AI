@@ -219,6 +219,8 @@ Use only synthetic or explicitly authorized work data in recordings. Do not show
 
 Demo videos are intentionally kept out of the source repository so the codebase stays lightweight. Publish the privacy-reviewed recording as a GitHub Release asset, YouTube video, or Google Drive link, then add its public URL here.
 
+**Watch the Detect AI demo:** [Google Drive video](https://drive.google.com/file/d/1Oga9V_9gCjBDTRKpLmpnAn7ytPzVkAFb/view?usp=sharing)
+
 Before publishing a recording, verify that it does not show:
 
 - Gmail inbox content or personal email addresses
