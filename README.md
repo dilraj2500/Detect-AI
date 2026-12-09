@@ -215,6 +215,17 @@ Suggested duration: 2-3 minutes.
 
 Use only synthetic or explicitly authorized work data in recordings. Do not show personal email contents, OAuth files, tokens, or local database files.
 
+## Demo video publishing
+
+Demo videos are intentionally kept out of the source repository so the codebase stays lightweight. Publish the privacy-reviewed recording as a GitHub Release asset, YouTube video, or Google Drive link, then add its public URL here.
+
+Before publishing a recording, verify that it does not show:
+
+- Gmail inbox content or personal email addresses
+- OAuth files, API tokens, `.env`, or local database files
+- VS Code Explorer folders containing secret filenames
+- Unauthorized employee, customer, or project information
+
 ## Project structure
 
 ```text

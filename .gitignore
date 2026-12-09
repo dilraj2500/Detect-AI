@@ -9,4 +9,5 @@ uploads/*
 !uploads/.gitkeep
 .pytest_cache/
 tmp/
+output/
 .github/modernize/
