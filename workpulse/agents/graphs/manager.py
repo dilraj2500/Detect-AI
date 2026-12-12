@@ -6,7 +6,8 @@ import json
 from langgraph.graph import END, START, StateGraph
 
 from ...models import ActionDraft, AgentRun, Employee, Task
-from ..manager import ManagerAgentState, _decision, _draft, _evidence, _find_tasks, _language, _matched_employee_id, _plan, _summary
+from ...language import response_language
+from ..manager import ManagerAgentState, _decision, _draft, _evidence, _find_tasks, _matched_employee_id, _plan, _summary
 
 
 def build_manager_graph(session):
@@ -26,12 +27,12 @@ def build_manager_graph(session):
     def decide(state: ManagerAgentState):
         tasks = [task for task_id in state.get("task_ids", []) if (task := session.get(Task, task_id))]
         decision = _decision(tasks, state.get("evidence", []))
-        return {"decision": decision, "summary": _summary(tasks, decision, _language(state["objective"])), "trace": state["trace"] + [{"step": "Decide", "status": "completed", "detail": f"Policy decision: {decision}."}]}
+        return {"decision": decision, "summary": _summary(tasks, decision, response_language(state["objective"])), "trace": state["trace"] + [{"step": "Decide", "status": "completed", "detail": f"Policy decision: {decision}."}]}
 
     def action(state: ManagerAgentState):
         should_draft = state.get("draft_follow_up", False) and state.get("decision") != "CONFIRMED"
         employee = session.get(Employee, state["employee_id"]) if state.get("employee_id") else None
-        content = _draft(employee, state["objective"], state["decision"], _language(state["objective"])) if should_draft else None
+        content = _draft(employee, state["objective"], state["decision"], response_language(state["objective"])) if should_draft else None
         detail = "Created approval-gated follow-up draft." if content else "No follow-up draft needed."
         return {"action_draft": content, "action_employee_id": employee.id if employee else None, "trace": state["trace"] + [{"step": "Act", "status": "awaiting approval" if content else "skipped", "detail": detail}]}
 

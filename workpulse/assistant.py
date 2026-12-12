@@ -4,15 +4,16 @@ from .models import Task, NormalizedActivity, Evidence
 from .local_ai import generate
 from .retrieval import retrieve_tasks
 from .guardrails import validate_model_answer, validate_question
+from .language import no_records_message, response_language
 
 def _requested_status(question: str) -> str | None:
     """Recognize the common Hindi/Hinglish manager intent before local retrieval."""
     q = question.casefold()
-    if any(word in q for word in ("blocked", "atka", "atki", "रुका", "रुकी", "अटका", "अटकी")):
+    if any(word in q for word in ("blocked", "blocker", "atka", "atki", "ruka", "ruki", "रुका", "रुकी", "अटका", "अटकी")):
         return "BLOCKED"
-    if any(word in q for word in ("pending", "baaki", "बाकी", "लंबित")):
+    if any(word in q for word in ("pending", "baaki", "baqi", "बाकी", "लंबित")):
         return "PENDING"
-    if any(word in q for word in ("complete", "completed", "poora", "pura", "done", "finish", "पूरा", "पूरी", "किया", "की")):
+    if any(word in q for word in ("complete", "completed", "completion", "poora", "pura", "done", "finish", "finished", "पूरा", "पूरी", "किया", "की")):
         return "COMPLETED"
     return ""
 
@@ -29,14 +30,6 @@ def _mentioned_employee_ids(tasks, question: str) -> set[int]:
         if first in q or name in q or hindi_names.get(first, "") in q:
             matches.add(task.employee_id)
     return matches
-
-def _question_language(question: str) -> str:
-    q = question.casefold()
-    if re.search(r"[\u0900-\u097f]", question):
-        return "hindi"
-    if any(phrase in q for phrase in (" kya ", " kya?", " kaam", " is hafte", " ne ", " hai", " kyu", " kitna")):
-        return "hinglish"
-    return "english"
 
 def _verified_summary(session, tasks, status: str, language: str) -> str:
     copy = {
@@ -68,11 +61,29 @@ def _verified_summary(session, tasks, status: str, language: str) -> str:
         lines.append(f"• {task.title}\n  {copy['person']}: {employee} | {copy['project']}: {project} | {copy['evidence']}: {reference}")
     return copy[status] + "\n\n" + "\n\n".join(lines)
 
+
+def _evidence_fallback(session, tasks, language: str) -> str:
+    """Keep the no-model answer in the same language as the user's question."""
+    copy = {
+        "english": {"lead": "Evidence-based results:", "person": "Person", "project": "Project", "status": "Status", "evidence": "Evidence", "missing": "No evidence reference"},
+        "hinglish": {"lead": "Available records ke hisaab se:", "person": "Person", "project": "Project", "status": "Status", "evidence": "Proof", "missing": "Koi evidence reference available nahi hai"},
+        "hindi": {"lead": "\u0909\u092a\u0932\u092c\u094d\u0927 \u0930\u093f\u0915\u0949\u0930\u094d\u0921 \u0915\u0947 \u0906\u0927\u093e\u0930 \u092a\u0930:", "person": "\u0935\u094d\u092f\u0915\u094d\u0924\u093f", "project": "\u092a\u094d\u0930\u094b\u091c\u0947\u0915\u094d\u091f", "status": "\u0938\u094d\u0925\u093f\u0924\u093f", "evidence": "\u092a\u094d\u0930\u092e\u093e\u0923", "missing": "\u0915\u094b\u0908 \u092a\u094d\u0930\u092e\u093e\u0923 \u0930\u0947\u092b\u0930\u0947\u0902\u0938 \u0909\u092a\u0932\u092c\u094d\u0927 \u0928\u0939\u0940\u0902 \u0939\u0948"},
+    }[language]
+    lines = []
+    for task in tasks[:8]:
+        evidence = session.scalars(select(Evidence).where(Evidence.task_id == task.id)).first()
+        reference = evidence.source_url if evidence and evidence.source_url else copy["missing"]
+        employee = task.employee.name if task.employee else "Unassigned"
+        project = task.project.name if task.project else "Unmapped"
+        lines.append(f"- {task.title}\n  {copy['person']}: {employee} | {copy['project']}: {project} | {copy['status']}: {task.status} | {copy['evidence']}: {reference}")
+    return copy["lead"] + "\n\n" + "\n\n".join(lines)
+
 def answer(session, question:str)->str:
     question_check=validate_question(question)
     if not question_check.allowed:
         return f"Guardrail validation blocked this request: {question_check.reason}"
     question=question_check.value
+    language=response_language(question)
     tasks=session.scalars(select(Task).order_by(Task.updated_at.desc())).all()
     status=_requested_status(question)
     employee_ids=_mentioned_employee_ids(tasks, question)
@@ -84,15 +95,15 @@ def answer(session, question:str)->str:
         ranked=retrieve_tasks(session,question)
         selected=[task for task in ranked if not employee_ids or task.employee_id in employee_ids]
     selected=selected or candidates[:8]
-    if not selected:return "Information is unavailable in the currently ingested records."
+    if not selected:return no_records_message(language)
     if status:
-        return _verified_summary(session, selected, status, _question_language(question))
+        return _verified_summary(session, selected, status, language)
     facts=[]
     for t in selected[:8]:
         ev=session.scalars(select(Evidence).where(Evidence.task_id==t.id)).first();ref=ev.source_url if ev else "no evidence reference"
         facts.append(f"- {t.title} — {t.status}; employee: {t.employee.name if t.employee else 'unassigned'}; project: {t.project.name if t.project else 'unmapped'}; evidence: {ref}")
     context="\n".join(facts)
-    fallback="Evidence-based results:\n"+context
+    fallback=_evidence_fallback(session, selected, language)
     generated=generate(
         "Answer only from these records. Cite evidence references and do not invent facts. "
         "If multiple matching records are supplied, summarize all of them; never claim there are none. "

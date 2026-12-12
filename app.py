@@ -228,6 +228,7 @@ if page=="Dashboard":
 elif page=="Detect AI Assistant":
     hero("One assistant for every work question.","Ask normally for a fast evidence-backed answer. Ask to verify, confirm, or draft a follow-up and the formal manager workflow runs automatically.","DETECT AI ASSISTANT")
     st.markdown('<div class="evidence-note">Answers use local evidence only. Repeated normal questions are cached in this browser session and refresh automatically after new data is synced.</div>',unsafe_allow_html=True)
+    st.caption("Language-aware replies: ask in English, Roman Hinglish, or Hindi (देवनागरी) and Detect AI will reply in the same style.")
     prompts=st.columns(3)
     for col,text in zip(prompts,["What work was completed recently?","Which tasks are blocked?","Verify whether Rahul completed Payment Platform API validation and draft a follow-up if proof is weak."]):
         if col.button(text,use_container_width=True,key=f"assistant_prompt_{text[:12]}"):

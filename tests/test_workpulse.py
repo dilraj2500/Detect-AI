@@ -42,6 +42,16 @@ def test_github_mock_parser(monkeypatch):
     assert callable(github_records)
 def test_assistant_has_evidence(session):
     e,p=seeded(session);r=RawActivity(employee_id=e.id,source_type="github",source_id="a",source_url="demo://a",content_reference="commit: completed Payment Platform API",timestamp=datetime.utcnow());session.add(r);session.commit();build_workflow(session).invoke({"raw_ids":[r.id]});assert "evidence" in answer(session,"What did Rahul complete?").lower()
+
+def test_assistant_matches_english_hinglish_and_hindi(session,monkeypatch):
+    e,p=seeded(session)
+    raw=RawActivity(employee_id=e.id,source_type="github",source_id="language-1",source_url="https://example.test/language",content_reference="commit: completed Payment Platform API validation",timestamp=datetime.utcnow())
+    session.add(raw);session.commit();build_workflow(session).invoke({"raw_ids":[raw.id]})
+    monkeypatch.setattr("workpulse.assistant.generate",lambda prompt:None)
+    assert answer(session,"What work did Rahul complete?").startswith("According to the available records")
+    assert answer(session,"Rahul ne kya kaam complete kiya?").startswith("Available records ke hisaab se")
+    assert answer(session,"राहुल ने कौन सा काम पूरा किया?").startswith("उपलब्ध रिकॉर्ड के अनुसार")
+    assert answer(session,"राहुल का अपडेट बताओ?").startswith("उपलब्ध रिकॉर्ड के आधार पर")
 def test_ollama_fallback(monkeypatch):
     # No model configured must never cause remote inference.
     monkeypatch.setattr("workpulse.local_ai.MODEL", "")

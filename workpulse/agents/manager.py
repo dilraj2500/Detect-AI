@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from ..models import ActionDraft, AgentRun, Employee, Evidence, Task
 from ..guardrails import validate_question
+from ..language import response_language
 
 
 STOP_WORDS = {
@@ -31,15 +32,6 @@ class ManagerAgentState(TypedDict, total=False):
     action_employee_id: int | None
     run_id: int
     draft_id: int | None
-
-
-def _language(question: str) -> str:
-    q = question.casefold()
-    if re.search(r"[\u0900-\u097f]", question):
-        return "hindi"
-    if any(piece in q for piece in (" kya", " kaam", " is hafte", " ne ", " hai", " kyu", " kitna")):
-        return "hinglish"
-    return "english"
 
 
 def _intent(question: str) -> str:
